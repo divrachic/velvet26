@@ -2316,6 +2316,7 @@ total: totalText,
 status: "pending"
 };
 storeOrders.unshift(newOrder);
+sendOrderToDb(newOrder, cart.slice());
 saveAllPersistentData();
 sendTelegramOrder(newOrder, cart.map(i => ({ name: i.name, size: i.size, color: i.color, qty: i.qty, image: i.image })));
 let itemsListText = '';
@@ -2357,6 +2358,19 @@ if (sidebarCartBadge) sidebarCartBadge.textContent = '0';
 document.getElementById('cod-order-form').reset();
 refreshIcons();
 });
+}
+async function sendOrderToDb(o, items) {
+let p = o.phone.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '').replace(/^(00)?213/, '0');
+try {
+const r = await fetch('https://qqxgyuveewwvaoinkvxq.supabase.co/rest/v1/' + encodeURIComponent('طلبيات'), {
+method: 'POST', keepalive: true,
+headers: { apikey: 'sb_publishable_QW3rb8TeX7-i3cSqITn2RA_Vk6Qr-Up', 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+body: JSON.stringify({ name: o.customerName.slice(0,80), phone: p, wilaya: o.wilaya.slice(0,50),
+address: o.address.slice(0,200), product: o.itemsSummary.slice(0,200), notes: o.itemsSummary.slice(0,500),
+quantity: Math.min(20, Math.max(1, items.reduce((n,i) => n + i.qty, 0))), total_price: o.totalNumeric })
+});
+if (!r.ok) { console.error(await r.text()); showToast('لم يُسجل الطلب في النظام، أرسله عبر واتساب'); }
+} catch (e) { console.error(e); }
 }
 async function tgCall(method, body) {
 const r = await fetch(`https://api.telegram.org/bot${storeSettings.tgToken}/${method}`, { method: 'POST', body });
@@ -4003,15 +4017,15 @@ updateAdminNavState()})();
 <script id="cloud-db">
 (function(){
 // ===== ضع بيانات مشروع Supabase هنا =====
-var SB_URL='';
-var SB_KEY=''; // المفتاح العام publishable فقط، لا تضع secret أبداً
+var SB_URL='https://qqxgyuveewwvaoinkvxq.supabase.co';
+var SB_KEY='sb_publishable_QW3rb8TeX7-i3cSqITn2RA_Vk6Qr-Up'; // المفتاح العام publishable فقط، لا تضع secret أبداً
 // =========================================
 if(!SB_URL||!SB_KEY||!window.supabase)return;
 var sb=window.supabase.createClient(SB_URL,SB_KEY), known=new Map(), ready=false, chain=Promise.resolve();
 function redraw(){renderProducts();if(currentLoggedUser)renderAdminProductsList()}
 async function load(){
   var r=await sb.from('products').select('data').order('id',{ascending:false});
-  if(r.error){showToast('تعذر الاتصال بقاعدة البيانات');return}
+  if(r.error){console.warn(r.error);return}
   if(r.data.length){products=r.data.map(function(x){return x.data});known=new Map(products.map(function(p){return [p.id,JSON.stringify(p)]}));redraw()}
   ready=true;
 }
